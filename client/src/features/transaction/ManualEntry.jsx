@@ -154,8 +154,8 @@ export default function ManualEntry({
     setSubmitting(true);
     setError('');
     try {
-      await onSave({ ...form, merchant: form.merchant.trim(), amount: validation.amount });
-      if (onClose) onClose();
+      const saved = await onSave({ ...form, merchant: form.merchant.trim(), amount: validation.amount });
+      if (saved !== false && onClose) onClose();
     } catch (requestError) {
       setError(requestError.message);
     } finally {

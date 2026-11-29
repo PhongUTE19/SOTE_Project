@@ -10,6 +10,8 @@ import Inline from '../../primitives/layout/Inline.jsx';
 import Stack from '../../primitives/layout/Stack.jsx';
 import { INITIAL_TRANSACTION, INITIAL_TRANSACTION_FILTERS } from '../../shared/transactions/expenseConstants.js';
 import { useConfirm, useToast, useWorkspace } from '../../app/providers/index.js';
+import { useDuplicateTransactionWarning } from '../../shared/transactions/duplicateTransactionWarning.js';
+import { listTransactions } from '../../shared/transactions/transactionSearchApi.js';
 
 /**
  * Transactions route view for Personal Finance workspace.
@@ -24,6 +26,10 @@ export default function TransactionPage({
   onAddTransactionClose,
 }) {
   const { confirm } = useConfirm();
+  const confirmNoDuplicate = useDuplicateTransactionWarning({
+    confirm,
+    listTransactions,
+  });
   const { toast } = useToast();
   const { transactionsVersion } = useWorkspace();
   const outletContext = useOutletContext() || {};
@@ -113,16 +119,24 @@ export default function TransactionPage({
 
   async function saveTransaction(transaction) {
     if (editingTransaction?.id) {
+      const shouldSave = await confirmNoDuplicate(transaction, {
+        excludeTransactionId: editingTransaction.id,
+      });
+      if (!shouldSave) return false;
       await transactionApi.update(editingTransaction.id, transaction);
       toast.success('Transaction updated.');
     } else if (onAddTransactionConfirm) {
-      await onAddTransactionConfirm(transaction);
+      const saved = await onAddTransactionConfirm(transaction);
+      // A duplicate-warning dismissal is not a successful save. Keep the Add
+      // Transaction modal open, including all values the user already entered.
+      if (saved === false) return false;
       toast.success('Transaction confirmed.');
     } else {
       await transactionApi.create(transaction);
       toast.success('Transaction created.');
     }
     await loadTransactions();
+    return true;
   }
 
   async function handleCloseManualEntry() {

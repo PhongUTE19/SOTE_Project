@@ -1,13 +1,12 @@
 import { apiRequest, apiJsonRequest } from '../../shared/services/apiClient.js';
-import { toQueryString } from '../../shared/utils/collectionUtils.js';
+import { listTransactions } from '../../shared/transactions/transactionSearchApi.js';
 
 /**
  * Service client for /api/transaction endpoints.
  */
 export const transactionApi = {
   // Exclude empty queries because backend enum only accepts valid filter values.
-  list: (query = {}) =>
-    apiRequest(`/api/transaction${toQueryString(query)}`),
+  list: listTransactions,
   get: (id) =>
     apiRequest(`/api/transaction/${id}`),
   create: (data) =>

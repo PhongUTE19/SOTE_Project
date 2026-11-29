@@ -134,7 +134,8 @@ export default function ToolProposalResult({
     setDialogBusy(true);
     try {
       if (onConfirmDraft && activeDraftId) {
-        await onConfirmDraft(activeDraftId, reviewedValues);
+        const saved = await onConfirmDraft(activeDraftId, reviewedValues);
+        if (saved === false) return;
       }
       setIsDialogOpen(false);
       setLocalStatus('confirmed');

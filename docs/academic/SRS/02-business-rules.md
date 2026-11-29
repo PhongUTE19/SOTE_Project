@@ -25,6 +25,7 @@
 | **BR-007** | UTC Calendar Date Integrity | Transaction dates must pass strict UTC round-trip calendar validation so invalid dates (e.g., `2026-02-30`) never silently roll over. | `transaction.schema.js`, shared date validators |
 | **BR-008** | Stateless OCR & Atomic Confirmation | `POST /api/receipt/upload` performs stateless OCR without writing to PostgreSQL or Storage. Confirmation (`POST /api/receipt/confirm`) uploads the image to private Storage (`receipts`) and atomically commits `receipts` + `expense_transactions` via `confirm_staged_receipt_transaction` RPC (idempotent per `(user_id, draft_id)`). | `server/src/features/receipt/receipt.service.js`, `202611170009_confirm_staged_receipt_transaction.sql` |
 | **BR-009** | Safe Draft Rejection | Rejecting a `TransactionDraft` updates/removes only the browser-local draft and never deletes any previously confirmed `public.receipts` row or Supabase Storage object. | `draftController.js`, `draftStorage.js` |
+| **BR-015** | Similar Transaction Warning | Before saving a confirmed transaction, the client checks the user's own recent ledger for the same transaction type and amount within ±30 days. Merchant names are accent-, punctuation-, whitespace-, and case-normalized, then compared with a similarity threshold of 85%. A match warns the user and shows the existing transaction details, but never blocks an explicit “Save anyway” decision. | `client/src/shared/transactions/duplicateTransactionWarning.js` |
 
 ---
 

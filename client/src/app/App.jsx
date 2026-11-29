@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 
 import { APP_ROUTES } from '../shared/constants';
 import { getUserRole } from '../shared/services/supabaseAuth';
-import { ConfirmProvider, ToastProvider, useToast, useWorkspace } from './providers/index.js';
+import { ConfirmProvider, ToastProvider, useConfirm, useToast, useWorkspace } from './providers/index.js';
 import WorkspaceLayout from '../layouts/WorkspaceLayout';
 import Spinner from '../primitives/feedback/Spinner.jsx';
 import { sendChatMessage, sendChatMessageStream } from '../features/chat/chatApi.js';
@@ -12,6 +12,8 @@ import { useReceiptUpload } from '../features/receipt/useReceiptUpload.js';
 import { transactionApi } from '../features/transaction/transactionApi.js';
 import { useTransactionDrafts } from '../features/transactionDraft/index.js';
 import { createDraftAutoSaveSession } from '../features/transactionDraft/draftAutoSaveSession.js';
+import { useDuplicateTransactionWarning } from '../shared/transactions/duplicateTransactionWarning.js';
+import { listTransactions } from '../shared/transactions/transactionSearchApi.js';
 
 // Lazy-loaded pages, guards, and overlays
 const AuthenticatedRouteGuard = lazy(() => import('./guards/AuthenticatedRouteGuard'));
@@ -39,17 +41,23 @@ function RouteLoadingFallback() {
 }
 
 function WorkspaceExpenseAssistant({ userId }) {
+  const { confirm } = useConfirm();
   const { notifyTransactionsChanged, notifyReceiptsChanged, setAssistantOpen } = useWorkspace();
   const draftsHook = useTransactionDrafts();
+  const confirmNoDuplicate = useDuplicateTransactionWarning({
+    confirm,
+    listTransactions,
+  });
 
   const handleConfirmDraft = useCallback(
     async (id, data) => {
+      if (!await confirmNoDuplicate(data)) return false;
       const res = await draftsHook.confirmDraft(id, data);
       notifyTransactionsChanged();
       notifyReceiptsChanged();
       return res;
     },
-    [draftsHook, notifyTransactionsChanged, notifyReceiptsChanged]
+    [confirmNoDuplicate, draftsHook, notifyTransactionsChanged, notifyReceiptsChanged]
   );
 
   const handleRejectDraft = useCallback(
@@ -85,9 +93,14 @@ function WorkspaceExpenseAssistant({ userId }) {
 
 function WorkspaceTransactions() {
   const { toast } = useToast();
+  const { confirm } = useConfirm();
   const { notifyTransactionsChanged, notifyReceiptsChanged } = useWorkspace();
   const draftsHook = useTransactionDrafts({ autoFetch: false });
   const { createDraft, updateDraft, confirmDraft } = draftsHook;
+  const confirmNoDuplicate = useDuplicateTransactionWarning({
+    confirm,
+    listTransactions,
+  });
 
   const sessionRef = useRef(null);
   if (!sessionRef.current) {
@@ -133,6 +146,7 @@ function WorkspaceTransactions() {
 
   const handleConfirmTransaction = useCallback(
     async (transaction) => {
+      if (!await confirmNoDuplicate(transaction)) return false;
       const session = sessionRef.current;
       await session.flush();
       const draftId = session.getDraftId();
@@ -144,8 +158,9 @@ function WorkspaceTransactions() {
       session.reset();
       notifyTransactionsChanged();
       notifyReceiptsChanged();
+      return true;
     },
-    [confirmDraft, notifyTransactionsChanged, notifyReceiptsChanged]
+    [confirmDraft, confirmNoDuplicate, notifyTransactionsChanged, notifyReceiptsChanged]
   );
 
   const handleClosePopup = useCallback(async () => {

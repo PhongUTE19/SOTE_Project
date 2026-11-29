@@ -12,6 +12,8 @@ import {
 import DraftsTable from './DraftsTable.jsx';
 import { getDraftSourceLabel, isReceiptDraft } from './draftStorage.js';
 import { useTransactionDrafts } from './useTransactionDrafts.js';
+import { useDuplicateTransactionWarning } from '../../shared/transactions/duplicateTransactionWarning.js';
+import { listTransactions } from '../../shared/transactions/transactionSearchApi.js';
 
 const SAVE_DEBOUNCE_MS = 250;
 
@@ -25,6 +27,10 @@ export default function DraftsPage({ draftsHook: injectedDraftsHook = null }) {
   const { toast } = useToast();
   const { notifyTransactionsChanged, notifyReceiptsChanged } = useWorkspace();
   const reportError = outletContext.setError || outletContext.onError;
+  const confirmNoDuplicate = useDuplicateTransactionWarning({
+    confirm,
+    listTransactions,
+  });
 
   const internalDraftsHook = useTransactionDrafts({ autoFetch: !injectedDraftsHook });
   const draftsHook = injectedDraftsHook || internalDraftsHook;
@@ -154,6 +160,7 @@ export default function DraftsPage({ draftsHook: injectedDraftsHook = null }) {
       if (!editingState?.draft?.id) return;
       const draftId = editingState.draft.id;
       await flushPendingSave();
+      if (!await confirmNoDuplicate(finalValues)) return;
       await confirmDraft(draftId, finalValues);
       releasePreviewUrl?.(draftId, 'drafts-review');
       notifyTransactionsChanged?.();
@@ -169,6 +176,7 @@ export default function DraftsPage({ draftsHook: injectedDraftsHook = null }) {
       notifyTransactionsChanged,
       notifyReceiptsChanged,
       toast,
+      confirmNoDuplicate,
     ]
   );
 
@@ -194,12 +202,14 @@ export default function DraftsPage({ draftsHook: injectedDraftsHook = null }) {
 
       setBusyDraftId(draft.id);
       try {
-        await confirmDraft(draft.id, {
+        const finalValues = {
           ...formValues,
           amount: validation.amount,
           merchant: (formValues.merchant || '').trim(),
           items: formValues.items || [],
-        });
+        };
+        if (!await confirmNoDuplicate(finalValues)) return;
+        await confirmDraft(draft.id, finalValues);
         notifyTransactionsChanged?.();
         notifyReceiptsChanged?.();
         toast.success('Draft confirmed and saved to ledger.');
@@ -211,7 +221,7 @@ export default function DraftsPage({ draftsHook: injectedDraftsHook = null }) {
         setBusyDraftId(null);
       }
     },
-    [confirmDraft, notifyTransactionsChanged, notifyReceiptsChanged, openEditor, reportError, toast]
+    [confirmDraft, confirmNoDuplicate, notifyTransactionsChanged, notifyReceiptsChanged, openEditor, reportError, toast]
   );
 
   const handleRowDiscard = useCallback(

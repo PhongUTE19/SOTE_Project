@@ -168,7 +168,8 @@ export default function ExpenseAssistant({
     if (!receipt) return;
     const draftId = receipt.draft?.id;
     if (onConfirmDraft && draftId) {
-      await onConfirmDraft(draftId, payload);
+      const saved = await onConfirmDraft(draftId, payload);
+      if (saved === false) return;
     }
     closeReceipt();
     appendMessage('assistant', ASSISTANT_LABELS.RECEIPT_SAVED);

@@ -1,6 +1,9 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { receiptApi } from './receiptApi.js';
 import { useReceiptUpload } from './useReceiptUpload.js';
+import { useConfirm } from '../../app/providers/index.js';
+import { useDuplicateTransactionWarning } from '../../shared/transactions/duplicateTransactionWarning.js';
+import { listTransactions } from '../../shared/transactions/transactionSearchApi.js';
 
 /**
  * Coordinates the receipt scanning workflow:
@@ -21,6 +24,11 @@ export function useScanReceiptWorkflow({
   reportError,
   toast,
 }) {
+  const { confirm } = useConfirm();
+  const confirmNoDuplicate = useDuplicateTransactionWarning({
+    confirm,
+    listTransactions,
+  });
   const resolvedDrafts = useMemo(() => {
     return draftsHook?.drafts || drafts || [];
   }, [draftsHook?.drafts, drafts]);
@@ -282,8 +290,10 @@ export function useScanReceiptWorkflow({
       reportError('No transaction draft found for this receipt.');
       return;
     }
+    if (!await confirmNoDuplicate(finalValues)) return;
     if (handleConfirmDraft) {
-      await handleConfirmDraft(draftId, finalValues);
+      const saved = await handleConfirmDraft(draftId, finalValues);
+      if (saved === false) return;
     }
     releasePreviewUrl?.(draftId, 'scan-review');
     notifyTransactionsChanged?.();
